@@ -40,7 +40,7 @@ pipeline MQTT → base de datos → dashboard de OEE en su laptop. Tiene Docker 
 | Señales | Señales analógicas por celda (temperatura, presión, carga de husillo...) con ruido. |
 | Fallas | Programadas en el YAML y en tiempo de ejecución por un topic de comando MQTT. |
 | Tiempo | Reloj simulado con `speed`: `1` = tiempo real, `60` = 1 h en 1 min, `0` = máxima velocidad. |
-| Reproducibilidad | Misma semilla y escenario → mismo flujo de mensajes (salvo `wall_ts`). |
+| Reproducibilidad | Misma semilla, escenario y `start_time` fijo → mismo flujo de mensajes (salvo `wall_ts`). |
 | Salidas | MQTT (Mosquitto) y servidor OPC UA de solo lectura. |
 | Escenarios | Embotelladora, línea de ensamble y celda CNC, incluidos en el repo. |
 | Verdad de referencia | Al terminar, el simulador escribe el OEE real por celda en un archivo JSON. |
@@ -142,7 +142,7 @@ Ejemplo completo: `openplant/demo-site/bottling/line1/filler/state`.
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `schema_version` | int | Versión del esquema. MVP: `1`. |
-| `ts` | string RFC 3339, UTC, con milisegundos | Tiempo del evento derivado del reloj de simulación: `start_time` del escenario + segundos simulados. Ej.: `2026-01-05T06:12:31.500Z`. Es la marca que se usa para calcular. |
+| `ts` | string RFC 3339, UTC, con milisegundos | Tiempo del evento derivado del reloj de simulación: `start_time` del escenario + segundos simulados. Si `start_time` es `null`, se toma la hora real UTC al arrancar el simulador. Ej.: `2026-01-05T06:12:31.500Z`. Es la marca que se usa para calcular. |
 | `wall_ts` | string RFC 3339, UTC, con milisegundos | Tiempo real de publicación. Solo informativo; no entra en el determinismo. |
 | `seq` | int | Secuencia por celda, monótona creciente desde 0, **compartida por todos los tipos de mensaje** de la celda (`state`, `counts`, `telemetry`, `event`). Sube de a 1 sin huecos, así un hueco indica un mensaje perdido. Los mensajes de línea (`_status`, `_event`) llevan su propio `seq` de línea con la misma regla. |
 | `cell_id` | string | Id de la celda (falta en los mensajes de línea). |
@@ -217,13 +217,14 @@ sensor desviado o congelado no sabe que lo está. La excepción es `sensor_dropo
 | `event_type` | `FAULT_STARTED`, `FAULT_CLEARED`, `MICROSTOP` |
 | `source` | `scenario` (programada en el YAML) o `command` (llegó por `_cmd/fault`) |
 
-**`_status`** (retenido; el Last Will publica el mismo payload con `status: "offline"`)
+**`_status`** (retenido; el Last Will publica el mismo payload con `status: "offline"`). `start_time`
+es el valor efectivo, ya resuelto si en el YAML era `null`, para poder repetir la corrida.
 
 ```json
 {
   "schema_version": 1, "ts": "…", "wall_ts": "…", "seq": 0,
   "status": "online", "scenario": "bottling", "seed": 42,
-  "speed": 1, "sim_version": "0.1.0"
+  "speed": 1, "start_time": "2026-12-15T10:00:00.000Z", "sim_version": "0.1.0"
 }
 ```
 
@@ -280,7 +281,8 @@ entorno `SIM_SEED`, `SIM_SPEED` y `SIM_DURATION_S`.
 schema_version: 1
 scenario: bottling            # nombre corto, se publica en _status
 seed: 42
-start_time: "2026-01-05T06:00:00Z"   # origen del tiempo simulado
+start_time: null              # origen del tiempo simulado; null = hora real UTC al arrancar.
+                              # Fijo (ej. "2026-01-05T06:00:00Z") para corridas deterministas.
 speed: 1                      # 1 = tiempo real; 60 = 60x; 0 = máxima velocidad
 duration_s: null              # segundos simulados; null = continuo hasta detenerlo
 telemetry_interval_s: 5
@@ -363,7 +365,7 @@ README (tarea T10).
 |---|---|---|
 | **M1. Exactitud del OEE** | Diferencia ≤ 0.5 puntos porcentuales en A, P, Q y OEE, por celda, en los 3 escenarios. | `make verify`: corre cada escenario un turno de 8 h simuladas a `speed: 0` con semilla fija. Un verificador independiente (`tools/oee_check.py`) se suscribe a `openplant/#`, calcula OEE solo con `state` y `counts`, y lo compara con `ground_truth.json`. Sale con código ≠ 0 si algún valor se pasa del umbral. |
 | **M2. Cero pérdidas** | 0 huecos en `seq` de ninguna celda durante la corrida de M1. | Lo reporta el mismo verificador. |
-| **M3. Determinismo** | Dos corridas con la misma semilla producen el mismo hash del flujo de mensajes (sin `wall_ts`). | Prueba automatizada en `make test`, con el motor sin red. |
+| **M3. Determinismo** | Dos corridas con la misma semilla y el mismo `start_time` fijo producen el mismo hash del flujo de mensajes (sin `wall_ts`). | Prueba automatizada en `make test`, con el motor sin red. |
 | **M5. Velocidad máxima** | Un turno de 8 h de la embotelladora (el escenario con más mensajes) a `speed: 0` termina en menos de 60 s, contando hasta el último mensaje publicado en el broker. | `make verify` cronometra cada corrida y falla si pasa de 60 s. |
 | **M4. Tiempo hasta el primer dato** | ≤ 3 min desde `git clone` hasta ver mensajes en `openplant/#`, con las imágenes base ya descargadas. | Medición manual cronometrada en una máquina limpia, anotada en el README. |
 
@@ -385,7 +387,7 @@ mayoría de los MES, y queda documentado en el README. Como llevan `reason_code`
 |---|---|---|---|
 | CA1 | un clon limpio del repo con Docker | ejecuto `docker compose up` en `projects/01-openplant-sim` | Mosquitto queda sano y en menos de 30 s aparecen mensajes en `openplant/demo-site/bottling/line1/#`, a `speed: 1`, y el simulador sigue corriendo hasta que lo detengo. |
 | CA2 | el simulador corriendo | me suscribo a `openplant/#` | cada mensaje valida contra su JSON Schema, su topic cumple `openplant/{site}/{area}/{line}/{cell}/{type}` con slugs kebab-case, y su `ts` es RFC 3339 UTC con milisegundos. |
-| CA3 | el escenario `bottling` con `seed: 42` | lo corro dos veces con el motor sin red | los dos flujos de mensajes (sin `wall_ts`) tienen el mismo hash. |
+| CA3 | el escenario `bottling` con `seed: 42` y `start_time: "2026-01-05T06:00:00Z"` | lo corro dos veces con el motor sin red | los dos flujos de mensajes (sin `wall_ts`) tienen el mismo hash. |
 | CA4 | una falla `breakdown` programada en `capper` en `at_s: 3600` con `duration_s: 900` | el reloj simulado llega a 3600 s | `capper/state` publica `DOWN` con `reason_code: breakdown`, y vuelve a `RUNNING` a los 4500 s. Durante el paro, `labeler` pasa a `STARVED` (`reason_code: starved`) cuando se vacía su buffer de entrada y `filler` pasa a `BLOCKED` (`reason_code: blocked`) cuando se llena su buffer de salida. |
 | CA5 | el simulador corriendo | publico en `…/line1/_cmd/fault` un comando `breakdown` válido para `labeler` | en el siguiente paso del motor `labeler/event` publica `FAULT_STARTED` con `source: command` y `labeler/state` pasa a `DOWN`. |
 | CA6 | el simulador corriendo | publico un comando con `cell_id` inexistente o JSON inválido | el simulador sigue corriendo y publica en `…/line1/_event` un `COMMAND_REJECTED` con el motivo. |
@@ -397,6 +399,7 @@ mayoría de los MES, y queda documentado en el README. Como llevan `reason_code`
 | CA12 | `speed: 60` | corro 60 s reales | el tiempo simulado avanzó 3600 s ± 2 %. |
 | CA13 | el escenario `bottling` con `speed: 0` y `duration_s: 28800` (turno de 8 h) | lo corro con Mosquitto | termina en menos de 60 s reales, con el último mensaje ya publicado en el broker y sin huecos de `seq`. |
 | CA14 | cualquier celda | recorro todos sus mensajes en orden de llegada | el primero tiene `seq: 0` y cada uno siguiente tiene exactamente `seq` + 1, sin importar el tipo de mensaje. |
+| CA15 | un escenario sin `start_time` (o con `start_time: null`) y `speed: 1` | arranco el simulador | el `ts` del primer mensaje está a menos de 2 s de la hora real UTC del arranque, los siguientes avanzan con el reloj real, y `_status` publica el `start_time` efectivo. Con un `start_time` fijo en el YAML, el primer `ts` es exactamente ese valor. `make verify` y las pruebas siempre usan un `start_time` fijo en el YAML que cargan, para ser deterministas. |
 
 ## 8. Plan de tareas
 
@@ -405,10 +408,10 @@ Cada tarea es una rama y un PR de máximo ~400 líneas, con sus pruebas.
 | # | Tarea | Depende de | Modelo sugerido | Entregable |
 |---|---|---|---|---|
 | T1 | Esqueleto del proyecto: `pyproject.toml` (uv), `Makefile` (`up`, `test`, `lint`, `verify`), Dockerfile, `docker-compose.yml` con Mosquitto y su healthcheck, `.env.example`, licencia. | — | haiku (`scaffolder`) | `make lint` y `make test` pasan en vacío; Mosquitto sano en compose. |
-| T2 | Modelo del escenario: pydantic + carga YAML + override por env + validación de nombres ISA-95. Los 3 YAML de escenario. | T1 | sonnet | CA11. Los 3 escenarios cargan. |
+| T2 | Modelo del escenario: pydantic + carga YAML + override por env + validación de nombres ISA-95 + `start_time` opcional (`null` por defecto). Los 3 YAML de escenario. | T1 | sonnet | CA11. Los 3 escenarios cargan. |
 | T3 | Motor de simulación: celdas, buffers, estados, tiempos de ciclo, scrap, averías, microparos, RNG por celda, eventos al bus. | T2 | **opus** | CA3 y la parte del motor de CA4. Es el núcleo y lo más sutil (interrupciones y determinismo). |
 | T4 | Fallas: programadas desde el YAML y por API interna (`inject(fault)`); efectos sobre señales. | T3 | sonnet | Cada `type` de 5.3 con su prueba. |
-| T5 | Reloj y runner: avanzar SimPy desde asyncio con `speed` (incluido `0` = máxima velocidad), marcas `ts` RFC 3339, `seq` por celda, cola acotada con contrapresión, apagado limpio. | T3 | sonnet | CA12, CA14 y la parte del motor de CA13. |
+| T5 | Reloj y runner: avanzar SimPy desde asyncio con `speed` (incluido `0` = máxima velocidad), resolver `start_time: null` a la hora real UTC, marcas `ts` RFC 3339, `seq` por celda, cola acotada con contrapresión, apagado limpio. | T3 | sonnet | CA12, CA14, CA15 y la parte del motor de CA13. |
 | T6 | Publicador MQTT: topics, payloads, JSON Schemas, Last Will, reconexión con backoff exponencial (1 s a 30 s) y prueba de integración que detiene y arranca Mosquitto, suscripción a `_cmd/fault`. | T4, T5 | sonnet | CA2, CA5, CA6, CA7, CA8. |
 | T7 | Servidor OPC UA: árbol desde el escenario, actualización desde el bus. | T5 | sonnet | CA9. |
 | T8 | Verdad de referencia y verificador: `ground_truth.json` + `tools/oee_check.py` + `make verify` (turno de 8 h a `speed: 0`, cronometrado). | T6 | sonnet | CA10 y CA13 (M1, M2, M5). |
@@ -439,6 +442,6 @@ La verificación final de cada PR la hace un modelo que no lo escribió (revisi�
 | Pregunta | Decisión |
 |---|---|
 | Nombres ISA-95 | `openplant/{site}/{area}/{line}/{cell}/{tipo}`, slugs en minúscula y kebab-case, configurables en el YAML. Ejemplo: `openplant/demo-site/bottling/line1/filler/state`. |
-| Tiempo en `ts` | Tiempo del evento derivado del reloj de simulación (`start_time` del escenario + segundos simulados), UTC, RFC 3339 con milisegundos. Más `seq`. |
+| Tiempo en `ts` | Tiempo del evento derivado del reloj de simulación (`start_time` del escenario + segundos simulados), UTC, RFC 3339 con milisegundos. Más `seq`. `start_time` por defecto es `null` = hora real UTC al arrancar, para que a `speed: 1` los datos aparezcan en el presente (Grafana del proyecto 02); `make verify` y las pruebas usan un `start_time` fijo (CA15). |
 | `BLOCKED`/`STARVED` en el OEE | Cuentan como pérdida de disponibilidad en el OEE de la máquina, con `reason_code` propio (`blocked`/`starved`) para poder excluirlos después. |
 | Duración por defecto | Continuo a `speed: 1` hasta detenerlo; `make verify` usa un turno de 8 h a `speed: 0`. |
