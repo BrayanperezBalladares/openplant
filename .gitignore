@@ -17,3 +17,6 @@ htmlcov/
 
 # Agent run artifacts
 .agent-runs/
+
+# Gentle AI generated skill registry
+.atl/
