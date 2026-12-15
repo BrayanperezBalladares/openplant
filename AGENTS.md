@@ -39,6 +39,11 @@ lo levante con un comando y que todo se construya en público.
 - Datos: solo simulados o datasets públicos con licencia citada. Nunca datos de un empleador.
 - Cada proyecto tiene: README (problema, demo, inicio rápido, arquitectura, limitaciones),
   `Makefile` con `make up`, `make test`, `make lint`, y licencia MIT.
+- Los `Makefile` solo llaman comandos multiplataforma: `uv run ...`, `docker compose ...`,
+  `python ...`. Nada de sintaxis específica de bash (`if [ ]`, `$$(...)`, cadenas largas de `&&`,
+  `rm -rf`, `export`) ni de cmd. Deben funcionar igual en Windows y en el CI de Ubuntu.
+- Si una tarea necesita lógica (limpiar carpetas, esperar a un servicio, medir), va en un script
+  Python en `tools/` o `scripts/` del proyecto y el `Makefile` solo lo llama.
 
 ## Definición de terminado (DoD)
 - [ ] `make lint` y `make test` pasan en local y en CI.
