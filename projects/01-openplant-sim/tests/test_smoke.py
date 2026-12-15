@@ -29,9 +29,26 @@ def test_default_command(
     monkeypatch.setattr(sys, "argv", ["openplant-sim"])
 
     main()
-    assert capsys.readouterr().out == (
+    captured = capsys.readouterr()
+    assert captured.out == (
+        "loaded scenario bottling: 5 cells, line openplant/demo-site/bottling/line1\n"
         "openplant-sim 0.1.0: simulator not implemented yet (T2-T7)\n"
     )
+
+
+def test_default_command_reports_invalid_scenario_without_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["openplant-sim"])
+    monkeypatch.setenv("SIM_SCENARIOS_DIR", "missing")
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    captured = capsys.readouterr()
+    assert exc.value.code == 2
+    assert "error: invalid scenario bottling" in captured.err
+    assert "Traceback" not in captured.err
 
 
 def test_console_entry_point_targets_module_main() -> None:

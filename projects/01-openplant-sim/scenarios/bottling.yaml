@@ -1,0 +1,70 @@
+schema_version: 1
+scenario: bottling
+seed: 42
+start_time: null
+speed: 1
+duration_s: null
+telemetry_interval_s: 5
+site: demo-site
+area: bottling
+line: line1
+source: {interarrival_s: 0.45}
+cells:
+  - id: depalletizer
+    ideal_cycle_time_s: 0.45
+    cycle_time: {dist: normal, mean_s: 0.46, std_s: 0.02}
+    scrap_probability: 0.001
+    breakdowns: {mtbf_s: 9000, mttr: {dist: lognormal, mean_s: 300, std_s: 90}}
+    buffer_out_capacity: 80
+    signals: []
+  - id: filler
+    ideal_cycle_time_s: 0.5
+    cycle_time: {dist: lognormal, mean_s: 0.53, std_s: 0.04}
+    scrap_probability: 0.01
+    breakdowns: {mtbf_s: 5400, mttr: {dist: lognormal, mean_s: 420, std_s: 180}}
+    microstops:
+      probability_per_cycle: 0.002
+      duration_s: {dist: uniform, min_s: 5, max_s: 40}
+    buffer_out_capacity: 60
+    signals:
+      - {name: fill_pressure_bar, unit: bar, nominal: 2.5, noise_std: 0.03}
+      - {name: product_temp_c, unit: degC, nominal: 4.0, noise_std: 0.2}
+  - id: capper
+    ideal_cycle_time_s: 0.48
+    cycle_time: {dist: normal, mean_s: 0.5, std_s: 0.03}
+    scrap_probability: 0.005
+    breakdowns: {mtbf_s: 7200, mttr: {dist: lognormal, mean_s: 360, std_s: 120}}
+    microstops:
+      probability_per_cycle: 0.002
+      duration_s: {dist: uniform, min_s: 5, max_s: 30}
+    buffer_out_capacity: 60
+    signals:
+      - {name: cap_torque_nm, unit: Nm, nominal: 1.8, noise_std: 0.08}
+  - id: labeler
+    # Deliberately slower than its neighbours, making it the bottleneck.
+    ideal_cycle_time_s: 0.55
+    cycle_time: {dist: normal, mean_s: 0.58, std_s: 0.04}
+    scrap_probability: 0.008
+    breakdowns: {mtbf_s: 5400, mttr: {dist: lognormal, mean_s: 480, std_s: 150}}
+    microstops:
+      probability_per_cycle: 0.003
+      duration_s: {dist: uniform, min_s: 5, max_s: 40}
+    buffer_out_capacity: 50
+    signals: []
+  - id: case-packer
+    ideal_cycle_time_s: 0.5
+    cycle_time: {dist: normal, mean_s: 0.51, std_s: 0.03}
+    scrap_probability: 0.002
+    breakdowns: {mtbf_s: 10800, mttr: {dist: lognormal, mean_s: 300, std_s: 90}}
+    microstops:
+      probability_per_cycle: 0.002
+      duration_s: {dist: uniform, min_s: 5, max_s: 30}
+    buffer_out_capacity: 1
+    signals: []
+faults:
+  - {at_s: 3600, cell: capper, type: breakdown, duration_s: 900}
+  - at_s: 7200
+    cell: filler
+    type: sensor_drift
+    duration_s: 1800
+    params: {signal: fill_pressure_bar, rate_per_s: 0.0005}

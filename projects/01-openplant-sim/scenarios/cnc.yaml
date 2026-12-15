@@ -1,0 +1,53 @@
+schema_version: 1
+scenario: cnc
+seed: 42
+start_time: null
+speed: 1
+duration_s: null
+telemetry_interval_s: 10
+site: demo-site
+area: machining
+line: line1
+source: {interarrival_s: 320}
+cells:
+  - id: saw
+    ideal_cycle_time_s: 120
+    cycle_time: {dist: lognormal, mean_s: 125, std_s: 10}
+    scrap_probability: 0.005
+    breakdowns: {mtbf_s: 108000, mttr: {dist: lognormal, mean_s: 3600, std_s: 900}}
+    buffer_out_capacity: 4
+    signals: []
+  - id: cnc-mill
+    # Six-minute machining operation; repairs are infrequent but long.
+    ideal_cycle_time_s: 360
+    cycle_time: {dist: lognormal, mean_s: 375, std_s: 30}
+    scrap_probability: 0.01
+    breakdowns:
+      mtbf_s: 86400
+      mttr: {dist: lognormal, mean_s: 7200, std_s: 1800}
+    buffer_out_capacity: 3
+    signals:
+      - {name: spindle_load_pct, unit: percent, nominal: 70, noise_std: 2}
+      - {name: vibration_mm_s, unit: mm_s, nominal: 2.5, noise_std: 0.2}
+      - {name: coolant_temp_c, unit: degC, nominal: 24, noise_std: 0.5}
+  - id: deburr
+    ideal_cycle_time_s: 90
+    cycle_time: {dist: normal, mean_s: 95, std_s: 8}
+    scrap_probability: 0.004
+    breakdowns: {mtbf_s: 129600, mttr: {dist: lognormal, mean_s: 3600, std_s: 900}}
+    buffer_out_capacity: 3
+    signals: []
+  - id: cmm-inspection
+    ideal_cycle_time_s: 180
+    cycle_time: {dist: normal, mean_s: 190, std_s: 15}
+    scrap_probability: 0.02
+    breakdowns: {mtbf_s: 172800, mttr: {dist: lognormal, mean_s: 7200, std_s: 1800}}
+    buffer_out_capacity: 1
+    signals: []
+faults:
+  # Progressive vibration drift represents tool wear before replacement.
+  - at_s: 14400
+    cell: cnc-mill
+    type: sensor_drift
+    duration_s: 7200
+    params: {signal: vibration_mm_s, rate_per_s: 0.0002}
