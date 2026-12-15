@@ -14,3 +14,6 @@ htmlcov/
 
 # Secrets
 .env
+
+# Agent run artifacts
+.agent-runs/

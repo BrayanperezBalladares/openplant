@@ -15,6 +15,7 @@
 - Antes de delegar, escribe en una línea: tarea, subagente, entrada exacta y criterio de terminado.
 - Al subagente pásale solo los archivos que necesita, no el contexto entero.
 - Revisa lo que devuelve un subagente antes de aceptarlo. Si falla dos veces, hazlo tú.
+- Para tareas de implementación con criterios de aceptación claros, prefiere la skill /codex-loop: Codex implementa con cuota de ChatGPT y tú verificas.
 
 ## Paralelismo
 - Para tareas independientes usa ramas en git worktrees (`../openplant-wt/<rama>`), una por agente.
