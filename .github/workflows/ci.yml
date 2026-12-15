@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Lint and test projects with a Makefile
+        run: |
+          set -euo pipefail
+          found=0
+          for dir in projects/*/; do
+            dir="${dir%/}"
+            if [ -f "$dir/Makefile" ]; then
+              found=1
+              ( cd "$dir" && make lint && make test )
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "no projects with Makefile yet"
+          fi

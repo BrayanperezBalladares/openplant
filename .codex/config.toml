@@ -1,0 +1,13 @@
+# Config de Codex a nivel de proyecto (Codex solo la carga si marcas el proyecto como confiable).
+# Revisa los nombres de modelo con /model: si ves una generación más nueva, usa su equivalente
+# Sol (fuerte) / Terra (intermedio) / Luna (barato).
+
+model = "gpt-5.6-sol"
+model_reasoning_effort = "high"
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 4
+# Por defecto, los subagentes que no tienen archivo propio usan el modelo intermedio.
+default_subagent_model = "gpt-5.6-terra"
+default_subagent_reasoning_effort = "medium"
