@@ -1,0 +1,58 @@
+schema_version: 1
+scenario: assembly
+seed: 42
+start_time: null
+speed: 1
+duration_s: null
+telemetry_interval_s: 5
+site: demo-site
+area: assembly
+line: line1
+source: {interarrival_s: 42}
+cells:
+  - id: kitting
+    ideal_cycle_time_s: 35
+    cycle_time: {dist: normal, mean_s: 36, std_s: 3}
+    scrap_probability: 0.002
+    breakdowns: {mtbf_s: 28800, mttr: {dist: lognormal, mean_s: 300, std_s: 90}}
+    buffer_out_capacity: 10
+    signals: []
+  - id: press-fit
+    ideal_cycle_time_s: 40
+    cycle_time: {dist: normal, mean_s: 42, std_s: 3}
+    scrap_probability: 0.005
+    breakdowns: {mtbf_s: 21600, mttr: {dist: lognormal, mean_s: 900, std_s: 240}}
+    buffer_out_capacity: 8
+    signals:
+      - {name: press_force_kn, unit: kN, nominal: 12, noise_std: 0.4}
+  - id: screwing
+    ideal_cycle_time_s: 40
+    cycle_time: {dist: normal, mean_s: 42, std_s: 4}
+    scrap_probability: 0.006
+    breakdowns: {mtbf_s: 18000, mttr: {dist: lognormal, mean_s: 600, std_s: 180}}
+    microstops:
+      probability_per_cycle: 0.01
+      duration_s: {dist: uniform, min_s: 10, max_s: 60}
+    buffer_out_capacity: 8
+    signals:
+      - {name: screw_torque_nm, unit: Nm, nominal: 4.5, noise_std: 0.2}
+  - id: manual-station
+    # Operator work has intentionally wider cycle-time variation.
+    ideal_cycle_time_s: 45
+    cycle_time: {dist: normal, mean_s: 48, std_s: 12}
+    scrap_probability: 0.003
+    breakdowns: {mtbf_s: 28800, mttr: {dist: lognormal, mean_s: 300, std_s: 90}}
+    microstops:
+      probability_per_cycle: 0.02
+      duration_s: {dist: uniform, min_s: 10, max_s: 90}
+    buffer_out_capacity: 6
+    signals: []
+  - id: eol-test
+    ideal_cycle_time_s: 35
+    cycle_time: {dist: normal, mean_s: 37, std_s: 3}
+    scrap_probability: 0.03
+    breakdowns: {mtbf_s: 25200, mttr: {dist: lognormal, mean_s: 1200, std_s: 300}}
+    buffer_out_capacity: 1
+    signals:
+      - {name: test_current_a, unit: A, nominal: 1.2, noise_std: 0.05}
+faults: []
