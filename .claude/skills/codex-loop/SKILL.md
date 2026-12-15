@@ -13,14 +13,15 @@ Preparación
 3. Escribe .agent-runs/$ARGUMENTS/brief.md con: objetivo, criterios de aceptación (Dado/Cuando/Entonces), archivos que puede tocar, archivos prohibidos, comandos de verificación exactos y la regla "test primero, alcance quirúrgico, consulta la documentación real de cada librería". En la sección de verificación copia literalmente: "Verifica únicamente con uv run --offline make test y uv run --offline make lint (o los comandos exactos del Makefile con uv run --offline). Está prohibido verificar con python -m pytest o cualquier otro comando. Si no puedes correr el comando exacto, dilo en tu reporte en vez de usar otro."
 
 Ronda 1 — implementar
-codex exec -m gpt-5.6-terra --sandbox workspace-write -C ../openplant-wt/$ARGUMENTS -o .agent-runs/$ARGUMENTS/round-1.md "Lee AGENTS.md y $(ruta absoluta del brief). Implementa la tarea siguiendo el brief: primero pruebas que fallan, luego el código mínimo. No toques archivos fuera de los permitidos. Verifica únicamente con uv run --offline make test y uv run --offline make lint (o los comandos exactos del Makefile con uv run --offline). Está prohibido verificar con python -m pytest o cualquier otro comando. Si no puedes correr el comando exacto, dilo en tu reporte en vez de usar otro. Al final reporta archivos cambiados y cómo verificarlo."
+codex exec -m gpt-5.6-terra --sandbox workspace-write --add-dir "<UV_CACHE>" -C ../openplant-wt/$ARGUMENTS -o .agent-runs/$ARGUMENTS/round-1.md "Lee AGENTS.md y $(ruta absoluta del brief). Implementa la tarea siguiendo el brief: primero pruebas que fallan, luego el código mínimo. No toques archivos fuera de los permitidos. Verifica únicamente con uv run --offline make test y uv run --offline make lint (o los comandos exactos del Makefile con uv run --offline). Está prohibido verificar con python -m pytest o cualquier otro comando. Si no puedes correr el comando exacto, dilo en tu reporte en vez de usar otro. Al final reporta archivos cambiados y cómo verificarlo."
 
 Verificación (tú, no Codex)
 4. En el worktree corre uv run --offline make lint y uv run --offline make test: los mismos comandos exactos del brief. Revisa git diff contra el brief: alcance, criterios cubiertos, pruebas que de verdad prueban algo, nada de secretos. Si el reporte de Codex dice que verificó con otro comando, trátalo como hallazgo.
 5. Escribe .agent-runs/$ARGUMENTS/verdict-N.md con: criterio → cumple/no cumple → evidencia.
 
 Rondas de corrección (máximo 3 en total)
-6. Si algo falla: codex exec resume --last "Corrige solo esto: <errores exactos de pruebas y hallazgos del veredicto>. No cambies nada más. Verifica únicamente con uv run --offline make test y uv run --offline make lint." Repite la verificación.
+6. Si algo falla: codex exec resume --last -c 'sandbox_workspace_write.writable_roots=["<UV_CACHE>"]' "Corrige solo esto: <errores exactos de pruebas y hallazgos del veredicto>. No cambies nada más. Verifica únicamente con uv run --offline make test y uv run --offline make lint." Repite la verificación.
+   <UV_CACHE> es la salida de uv cache dir con barras / (ej. C:/Users/<usuario>/AppData/Local/uv/cache): Codex necesita escribir ahí para correr uv. resume no acepta --add-dir, por eso usa el -c equivalente.
    Si corres varias tareas en paralelo, no uses --last: usa el ID de sesión de cada tarea.
 7. Si a la tercera ronda sigue fallando, detente y reporta el bloqueo con el último veredicto. No sigas intentando.
 
