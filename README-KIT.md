@@ -28,4 +28,4 @@ Tú haces dos cosas que ningún agente hace: aprobar el spec y fusionar los PRs.
 - gentle-ai gestiona bloques propios en la configuración de los agentes; después de copiar el kit,
   corre `gentle-ai sync --dry-run` y `gentle-ai doctor` para confirmar que no hay choques.
 - Los nombres de modelo de Codex cambian seguido: confírmalos con `/model`.
-- El hook de formato necesita `jq` y `uv` instalados.
+- El hook de formato necesita `jq` y `uv` instalados (ruff se ejecuta con `uvx`, no hace falta instalarlo).

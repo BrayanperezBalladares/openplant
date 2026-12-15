@@ -14,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(jq -r '.tool_input.file_path'); case \"$f\" in *.py) uv run ruff format --quiet \"$f\" && uv run ruff check --fix --quiet \"$f\" || true ;; esac"
+            "command": "f=$(jq -r '.tool_input.file_path'); case \"$f\" in *.py) uvx ruff format --quiet \"$f\" && uvx ruff check --fix --quiet \"$f\" || true ;; esac"
           }
         ]
       }
