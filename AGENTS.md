@@ -25,7 +25,9 @@ lo levante con un comando y que todo se construya en público.
 2. **Decisiones en ADR.** Toda decisión de tecnología o diseño va en `docs/adr/NNNN-titulo.md`
    (formato: Contexto, Decisión, Alternativas, Consecuencias).
 3. **Test primero** cuando el comportamiento es verificable. Ningún PR sin pruebas que pasen.
-4. **Cambios pequeños.** Una rama y un PR por tarea. Máximo ~400 líneas cambiadas por PR.
+4. **Cambios pequeños.** Una rama por tarea, con máximo ~400 líneas cambiadas, que se fusiona en la
+   rama de integración del proyecto (`feat/NN-nombre`) cuando pasa su verificación. Un PR por
+   proyecto, de la rama de integración hacia `main`.
 5. **Revisión cruzada.** Lo que construye Claude lo revisa Codex, y al revés. Nunca se autoaprueba.
 6. **Alcance quirúrgico.** Cambia solo lo que la tarea pide. No refactorices "de paso".
 
